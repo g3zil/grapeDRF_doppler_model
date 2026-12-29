@@ -7,10 +7,10 @@
 #M
 #M Purpose :
 #   Coding that finds the elevation angles and apogees of all great circle paths open between two grid squares
-#   at a selected frequency over a range of times at 5 minute intervals. It does this by running PyLap with 
+#   at a selected frequency for a time given as a string in the command line. It does this by running PyLap with 
 #   parameters setup from a conf file callsign_config.ini in the config subdirectory
 #   This script can be run standalone with two command line parameters, config file name and YYYMMDDHHMM timestring for filename,
-#    or by a bash script for auto mode
+#    or by a bash script for auto mode that increments the time string
 #    For use with HamSCI PSWS analysis.
 #    Outputs to file callsign_pathfinder.csv No graphics
 #    Derivation of data for plotting and Doppler shift are next stages.
