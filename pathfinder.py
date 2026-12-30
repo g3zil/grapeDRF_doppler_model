@@ -223,10 +223,20 @@ with open(output_dir+'/'+file_time+'_pathfinder.csv', 'a', encoding='UTF8',) as 
 
   #print('Generating {} 2D NRT rays ...'.format(num_elevs))
 
-  ray_data, ray_path_data, ray_path_state = \
-     raytrace_2d(origin_lat, origin_long, elevs, ray_bear, freqs, nhops,
-         tol, irregs_flag, iono_en_grid, iono_en_grid_5,
- 	    collision_freq, start_height, height_inc, range_inc, irreg)
+  # This is original code, but has memory limitations. Use following code by Claude that bactches into 2000 rays	
+  #ray_data, ray_path_data, ray_path_state = \
+  #   raytrace_2d(origin_lat, origin_long, elevs, ray_bear, freqs, nhops,
+  #       tol, irregs_flag, iono_en_grid, iono_en_grid_5,
+  #    collision_freq, start_height, height_inc, range_inc, irreg)
+
+  batch = 2000                     # 10 degrees of elevation per call at 0.005˚ elevation resolution
+  ray_data, ray_path_data = [], []
+  for start in range(0, num_elevs, batch):
+    rd, rp, _ = raytrace_2d(origin_lat, origin_long, elevs[start:start+batch], ray_bear,
+        freqs[start:start+batch], nhops, tol, irregs_flag, iono_en_grid, iono_en_grid_5,
+        collision_freq, start_height, height_inc, range_inc, irreg)
+    ray_data.extend(rd)
+    ray_path_data.extend(rp)
 	
 #-----------------------------------------------------
 # Output: No ray trace plot but text and csv file with one ray tx->rx for up to four modes - one-hop E, two-hop E, one hop F and two-hop F
