@@ -282,7 +282,7 @@ with open(output_dir+'/'+file_time+'_pathfinder.csv', 'a', encoding='UTF8',) as 
           apogee=round(ray_data[rayId_min]['apogee'][0],3)
           ground_range=round(ray_path_data[rayId_min]['ground_range'][-1],3)
           phase_path=round(ray_path_data[rayId_min]['phase_path'][-1],3)
-		  group_range=round(ray_path_data[rayId_min]['group_range'][-1],3)
+          group_range=round(ray_path_data[rayId_min]['group_range'][-1],3)
           geometric_path=round(ray_path_data[rayId_min]['geometric_distance'][-1],3)
           pylap_doppler=round(ray_data[rayId_min]['Doppler_shift'][-1],3)
         
