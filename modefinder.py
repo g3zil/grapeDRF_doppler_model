@@ -128,9 +128,20 @@ for i in range (0,n_traces):
     elif min_apogee_E < path_data[i,3] < max_apogee_E and path_data[i,4] > min_apogee_F:
       p_mode[i] = '2EF'
 
+# three-hop: one letter per hop, in order
+for i in np.where(path_data[:,0] == 3)[0]:
+  letters = ''
+  for apogee in path_data[i,[3,4,10]]:
+    if min_apogee_E < apogee < max_apogee_E:
+      letters += 'E'
+    elif apogee > min_apogee_F:
+      letters += 'F'
+  if len(letters) == 3:
+    p_mode[i] = {'FFF': '3F', 'EEE': '3E'}.get(letters, '3' + letters)
+
 # Fifth pass look for high rays
 for t in np.unique(time_str):
-  for mode in ['1E', '2E', '1F', '2F']:
+    for mode in ['1E', '2E', '3E', '1F', '2F', '3F']:
     idx = np.where((time_str == t) & (p_mode == mode))[0]
     if idx.size > 1:
       high = idx[path_data[idx,1] - path_data[idx,1].min() > elev_diff_lo_hi]
@@ -160,29 +171,13 @@ print("Assignment to modes completed")
 # set up colours depending on mode type, this is a great feature of the scatter plot 
 # using like colors for low and hi trace pairs
 # see https://matplotlib.org/stable/users/explain/colors/colors.html for names
-for i in range (0,n_traces): 
-  if p_mode[i] == '1F':
-    color[i]='firebrick'
-  elif p_mode[i] == '2F':
-    color[i]='blue'
-  elif p_mode[i] == '1E':
-    color[i]='green'
-  elif p_mode[i] == '2E':
-    color[i]='purple'
-  elif p_mode[i] == '1Fhi':
-    color[i]='red'
-  elif p_mode[i] == '2Fhi':
-    color[i]='cyan'
-  elif p_mode[i] == '1Ehi':
-    color[i]='lime'
-  elif p_mode[i] == '2Ehi':
-    color[i]='orchid'
-  elif p_mode[i] == '2FE':
-    color[i]='orange'
-  elif p_mode[i] == '2EF':
-    color[i]='gold'
-  else:
-    color[i]='k'
+mode_colors = {'1F':'firebrick', '1Fhi':'red', '2F':'blue', '2Fhi':'cyan',
+               '3F':'saddlebrown', '3Fhi':'sandybrown', '1E':'green', '1Ehi':'lime',
+               '2E':'purple', '2Ehi':'orchid', '3E':'olive', '3Ehi':'yellowgreen',
+               '2FE':'orange', '2EF':'gold', '3FFE':'teal', '3FEF':'navy',
+               '3EFF':'magenta', '3FEE':'deeppink', '3EFE':'slategray', '3EEF':'darkgray'}
+for i in range(n_traces):
+  color[i] = mode_colors.get(p_mode[i], 'k')
 
 fig, ax = plt.subplots()     
 plt.suptitle("Initial elevation of " + str(freq) +" MHz rays leaving " + tx + " arriving at " + callsign, fontsize=12)
@@ -195,20 +190,9 @@ plt.ylim(0,90)
 plt.gcf().set_size_inches(8, 4, forward=True)
 plt.tight_layout()
 
-# Create legend manually, this took a bit of finding
-black_patch = mpatches.Patch(color='firebrick', label='1F')
-blue_patch = mpatches.Patch(color='blue', label='2F')
-green_patch = mpatches.Patch(color='green', label='1E')
-purple_patch = mpatches.Patch(color='purple', label='2E')
-grey_patch = mpatches.Patch(color='red', label='1Fhi')
-cyan_patch = mpatches.Patch(color='cyan', label='2Fhi')
-lime_patch = mpatches.Patch(color='lime', label='1Ehi')
-orchid_patch = mpatches.Patch(color='orchid', label='2Ehi')
-orange_patch = mpatches.Patch(color='orange', label='2FE')
-gold_patch = mpatches.Patch(color='gold', label='2EF')
+handles = [mpatches.Patch(color=c, label=m) for m, c in mode_colors.items() if m in p_mode]
 
-plt.legend(handles=[black_patch, blue_patch, green_patch, purple_patch, grey_patch, cyan_patch, lime_patch, orchid_patch, orange_patch, gold_patch],\
-   ncol=3, loc=legend_loc)
+plt.legend(handles=handles, ncol=3, loc=legend_loc)
 
 # save the elevation figure
 plt.savefig(plot_dir + "/" + csv_in_file + "_elev.png", dpi=600)
@@ -225,8 +209,8 @@ plt.ylim(50,400)
 plt.gcf().set_size_inches(8, 4, forward=True)
 plt.tight_layout()
 
-plt.legend(handles=[black_patch, blue_patch, green_patch, purple_patch, grey_patch, cyan_patch, lime_patch, orchid_patch],\
-   ncol=2, loc=legend_loc)
+plt.legend(handles=handles, ncol=3, loc=legend_loc)
+
 # save and show the elevation figure
 plt.savefig(plot_dir + "/" + csv_in_file + "_apogee.png", dpi=600)
 
@@ -237,9 +221,9 @@ print("Plots generated and saved")
 with open(csv_out_name, 'w', encoding='UTF8',) as out_file:     # open a csv file for write
   writer=csv.writer(out_file)
   writer.writerow(["Date", "Hops", "p_mode", "color", "Init_elev", "one_hop_virt_ht", "one_hop_apogee",
-                   "2nd_hop_apogee", "gnd_range", "phase_path", "geo_path", "pylap_doppler", "group_range"])
+                   "2nd_hop_apogee", "gnd_range", "phase_path", "geo_path", "pylap_doppler", "group_range", "3rd_hop_apogee"])
 
   for i in range(n_traces):
-    writer.writerow([time_str[i], int(path_data[i,0]), p_mode[i], color[i], *path_data[i,1:10]])
+    writer.writerow([time_str[i], int(path_data[i,0]), p_mode[i], color[i], *path_data[i,1:11]])
 
 print("modefinder csv file  written")
