@@ -150,7 +150,14 @@ delay = np.round(mode_data[:,8]/c*1000, 3)   # group delay, ms
 ##################################################
 # Plot Doppler shifts
 ##################################################
-
+mode_colors = {'1F':'firebrick', '1Fhi':'red', '2F':'blue', '2Fhi':'cyan',
+               '3F':'saddlebrown', '3Fhi':'sandybrown', '1E':'green', '1Ehi':'lime',
+               '2E':'purple', '2Ehi':'orchid', '3E':'olive', '3Ehi':'yellowgreen',
+               '2FE':'orange', '2EF':'gold', '3FFE':'teal', '3FEF':'navy',
+               '3EFF':'magenta', '3FEE':'deeppink', '3EFE':'slategray', '3EEF':'darkgray'}
+for i in range(n_traces):
+  color[i] = mode_colors.get(p_mode[i], 'k')
+  
 fig, ax = plt.subplots()     
 plt.suptitle("Doppler shift of " + str(freq) + " MHz propagation modes between  " + tx + " and " + callsign, fontsize=12)
 
@@ -172,20 +179,9 @@ ax.xaxis.set_major_locator(xlocator)
 plt.gcf().set_size_inches(8, 4, forward=True)
 plt.tight_layout()
 
-# Create legend manually
-black_patch = mpatches.Patch(color='firebrick', label='1F')
-blue_patch = mpatches.Patch(color='blue', label='2F')
-green_patch = mpatches.Patch(color='green', label='1E')
-purple_patch = mpatches.Patch(color='purple', label='2E')
-grey_patch = mpatches.Patch(color='red', label='1Fhi')
-cyan_patch = mpatches.Patch(color='cyan', label='2Fhi')
-lime_patch = mpatches.Patch(color='lime', label='1Ehi')
-orchid_patch = mpatches.Patch(color='orchid', label='2Ehi')
-orange_patch = mpatches.Patch(color='orange', label='2FE')
-gold_patch = mpatches.Patch(color='gold', label='2EF')
+handles = [mpatches.Patch(color=c, label=m) for m, c in mode_colors.items() if m in p_mode]
 
-plt.legend(handles=[black_patch, blue_patch, green_patch, purple_patch, grey_patch, cyan_patch, lime_patch, orchid_patch, orange_patch, gold_patch],\
-   ncol=3, loc=legend_loc)
+plt.legend(handles=handles, ncol=3, loc=legend_loc)
 
 # save and show the figure
 plt.savefig(plot_dir + "/" + csv_in_file + "_synth_doppler.png", dpi=600)
@@ -213,8 +209,7 @@ ax.xaxis.set_major_locator(xlocator)
 
 plt.gcf().set_size_inches(8, 4, forward=True)
 plt.tight_layout()
-plt.legend(handles=[black_patch, blue_patch, green_patch, purple_patch, grey_patch, cyan_patch, lime_patch, orchid_patch],\
-   ncol=2, loc=legend_loc)
+plt.legend(handles=handles, ncol=3, loc=legend_loc)
 
 # save and show the figure
 plt.savefig(plot_dir + "/" + csv_in_file + "_synth_delay.png", dpi=600)
@@ -225,10 +220,10 @@ print("Delay plot generated and saved")
 with open(csv_out_name, 'w', encoding='UTF8',) as out_file:     # open a csv file for write
   writer=csv.writer(out_file)
   writer.writerow(["Date","Hops","p_mode","color","Init_elev","one_hop_virt_ht","one_hop_apogee","2nd_hop_apogee",
-                   "gnd_range","phase_path","geo_path","pylap_doppler","doppler","time_of_flight","group_range"])
+                   "gnd_range","phase_path","geo_path","pylap_doppler","doppler","time_of_flight","group_range", "3rd_hop_apogee"])
   for i in range (0,n_traces):
     writer.writerow([sorted_data[i,0],sorted_data[i,1],sorted_data[i,2],sorted_data[i,3],sorted_data[i,4],sorted_data[i,5],\
-       sorted_data[i,6],sorted_data[i,7],sorted_data[i,8],sorted_data[i,9],sorted_data[i,10], sorted_data[i,11],doppler[i], delay[i], sorted_data[i,12]])
+       sorted_data[i,6],sorted_data[i,7],sorted_data[i,8],sorted_data[i,9],sorted_data[i,10], sorted_data[i,11],doppler[i], delay[i], sorted_data[i,13]])
 
 print("csv file * modefinder written")
 
@@ -290,7 +285,7 @@ if db_flag == 'DB':
             # Column names matching the table definition
             columns = ['time', 'hops', 'p_mode', 'color', 'init_elev', 'one_hop_virt_ht',
                        'one_hop_apogee', 'sec_hop_apogee', 'gnd_range', 'phase_path',
-                       'geo_path', 'pylap_doppler', 'doppler', 'time_of_flight', 'group_range', 'frequency', 'tx', 'rx']
+                       'geo_path', 'pylap_doppler', 'doppler', 'time_of_flight', 'group_range', 'frequency', 'tx', 'rx', 'third_hop_apogee']
            
             # Convert time column to datetime objects just before insert
             for row in data:
