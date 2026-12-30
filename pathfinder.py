@@ -205,7 +205,7 @@ iri_options = {
 with open(output_dir+'/'+file_time+'_pathfinder.csv', 'a', encoding='UTF8',) as out_file:     # open a csv file for write
   writer=csv.writer(out_file)
   if os.path.getsize(output_dir+'/'+file_time+'_pathfinder.csv') == 0:    # If size zero, new file, so write header
-    writer.writerow(["Date, Hops, Init_elev, one_hop_virt_ht, one_hop_apogee, 2nd hop apogee, gnd_range, phase_path, geo_path, pylap_doppler"])
+    writer.writerow(["Date", "Hops", "Init_elev", "one_hop_virt_ht", "one_hop_apogee", "2nd_hop_apogee", "gnd_range", "phase_path", "geo_path", "pylap_doppler", "group_range"])  
 
   date=datetime(UT[0],UT[1],UT[2],UT[3],UT[4])
   print ("Ray trace for time: ", date)
