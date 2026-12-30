@@ -228,7 +228,7 @@ with open(csv_out_name, 'w', encoding='UTF8',) as out_file:     # open a csv fil
                    "gnd_range","phase_path","geo_path","pylap_doppler","doppler","time_of_flight","group_range"])
   for i in range (0,n_traces):
     writer.writerow([sorted_data[i,0],sorted_data[i,1],sorted_data[i,2],sorted_data[i,3],sorted_data[i,4],sorted_data[i,5],\
-       sorted_data[i,6],sorted_data[i,7],sorted_data[i,8],sorted_data[i,9],sorted_data[i,10], sorted_data[i,11],doppler[i], delay[i]], sorted_data[i,12])
+       sorted_data[i,6],sorted_data[i,7],sorted_data[i,8],sorted_data[i,9],sorted_data[i,10], sorted_data[i,11],doppler[i], delay[i], sorted_data[i,12]])
 
 print("csv file * modefinder written")
 
