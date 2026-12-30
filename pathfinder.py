@@ -205,7 +205,7 @@ iri_options = {
 with open(output_dir+'/'+file_time+'_pathfinder.csv', 'a', encoding='UTF8',) as out_file:     # open a csv file for write
   writer=csv.writer(out_file)
   if os.path.getsize(output_dir+'/'+file_time+'_pathfinder.csv') == 0:    # If size zero, new file, so write header
-    writer.writerow(["Date", "Hops", "Init_elev", "one_hop_virt_ht", "one_hop_apogee", "2nd_hop_apogee", "gnd_range", "phase_path", "geo_path", "pylap_doppler", "group_range"])  
+    writer.writerow(["Date", "Hops", "Init_elev", "one_hop_virt_ht", "one_hop_apogee", "2nd_hop_apogee", "gnd_range", "phase_path", "geo_path", "pylap_doppler", "group_range", 3rd_hop_apogee"])  
 
   date=datetime(UT[0],UT[1],UT[2],UT[3],UT[4])
   print ("Ray trace for time: ", date)
@@ -239,64 +239,29 @@ with open(output_dir+'/'+file_time+'_pathfinder.csv', 'a', encoding='UTF8',) as 
     ray_path_data.extend(rp)
 	
 #-----------------------------------------------------
-# Output: No ray trace plot but text and csv file with one ray tx->rx for up to four modes - one-hop E, two-hop E, one hop F and two-hop F
+# Output: No ray trace plot but text and csv file with one ray tx->rx for one, two and three hops
 #-----------------------------------------------------
 #
-  for rayId in range(0, num_elevs):     # generate a proximity array, larger value closest to exact distance, hence shows as peaks 
-    proximity[rayId]=(1/(abs(ray_data[rayId]['ground_range'][0] - distance)))
-	  
-# Use Continuous Wavelet Transform method for finding peaks in the proximity metric with ray elevation 
-  raw_peaks = signal.find_peaks_cwt(proximity, widths=np.arange(1,8))  # 1,4 empirical selection, peaks look to be sharp
-  peaks=remove_adjacent(raw_peaks)   # Sometime the CWF can output adjacent values for a sigle peak, so remove in the called function
-  
-  prev_rayId_min=0                        # avoid curious happening of twice with same rayID
+  for h in range(nhops):           # h = 0 is one hop, 1 is two hops, etc.
+    # range error for every ray that lands after hop h+1
+    err = np.full(num_elevs, np.inf)
+    for i, d in enumerate(ray_data):
+      if d['nhops_attempted'] > h and d['ray_label'][h] == 1:
+        err[i] = abs(d['ground_range'][h] - distance)
 
-  for i in range(0,len(peaks)):           # this can be a long array of small peaks at excessive proximities 
-    if proximity[peaks[i]] >1/distance_margin:        # 1 divided by distance_margin, will find one peak for a mode at required range
-      rayId_min=findLocalPeak(peaks[i],3,proximity)
-      if rayId_min != prev_rayId_min:                 # extract the data from the PyLap arrays and round to suitable resolution for output
-        initial_elev=round(ray_data[rayId_min]['initial_elev'][0],3)
-        virtual_height=round(ray_data[rayId_min]['virtual_height'][0],3)
-        apogee=round(ray_data[rayId_min]['apogee'][0],3)
-        ground_range=round(ray_data[rayId_min]['ground_range'][0],3)
-        phase_path=round(ray_data[rayId_min]['phase_path'][0],3)
-        group_range=round(ray_data[rayId_min]['group_range'][0],3)
-        geometric_path=round(ray_data[rayId_min]['geometric_path_length'][0],3)
-        pylap_doppler=round(ray_data[rayId_min]['Doppler_shift'][0],3)
+    near = np.where(err < distance_margin)[0]
+    if near.size == 0:
+      continue
 
-    #print (initial_elev, virtual_height, apogee, NaN, ground_range, phase_path, geometric_path, doppler_shift)
-        if not np.isnan(virtual_height):      # This is one hop loop, so if virt height is a nan there is no valid data
-          writer.writerow([date, "1", initial_elev, virtual_height, apogee, NaN, ground_range, phase_path, geometric_path, pylap_doppler, group_range])
-        prev_rayId_min=rayId_min
+    # rays within 10 steps (0.05 deg) of each other are treated as one arrival
+    for g in np.split(near, np.where(np.diff(near) > 10)[0] + 1):
+      i = g[np.argmin(err[g])]     # closest ray in this group
+      d = ray_data[i]
+      virtual_height = round(d['virtual_height'][0],3) if h == 0 else NaN
+      apogees = [round(d['apogee'][k],3) if k <= h else NaN for k in range(3)]
 
-#  Now process for first and second hops if nhops == 2. Bit of a fudge, but if nhops=3, the data under heading second hop is the third
-  if nhops == 2 or nhops == 3:
-    prev_rayId_min=0                        # avoid curious happening of twice with same rayID
-
-    for rayId in range(0, num_elevs):   # generate a proximity array, larger value closest to exact distance, hence shows as peaks 
-      proximity[rayId]=(1/(abs(ray_path_data[rayId]['ground_range'][-1] - distance)))
-
-    raw_peaks = signal.find_peaks_cwt(proximity, widths=np.arange(3,8))  # 3,8 empirical selection, two hop peaks wider
-    peaks=remove_adjacent(raw_peaks)   #
-
-    for i in range(0,len(peaks)):         # this can be a long array of small peaks at excessive proximities 
-      if proximity[peaks[i]] >1/distance_margin:        # 1 divided by distance_margin, will find one peak for a mode at required range
-        rayId_min=findLocalPeak(peaks[i],3,proximity)
-        if rayId_min != prev_rayId_min:
-          idx_max=len(ray_path_data[rayId_min]['height'])
-          idx_min=int(idx_max/2)
-          second_hop_apogee=round(np.max(ray_path_data[rayId_min]['height'][idx_min:idx_max]),3)
-          # Getting the second hop data this way of indexing works, there is somethink quirky in PyLap that needs to be checked.
-          initial_elev=round(ray_data[rayId_min]['initial_elev'][0],3)
-          virtual_height=round(ray_data[rayId_min]['virtual_height'][0],3)
-          apogee=round(ray_data[rayId_min]['apogee'][0],3)
-          ground_range=round(ray_path_data[rayId_min]['ground_range'][-1],3)
-          phase_path=round(ray_path_data[rayId_min]['phase_path'][-1],3)
-          group_range=round(ray_path_data[rayId_min]['group_range'][-1],3)
-          geometric_path=round(ray_path_data[rayId_min]['geometric_distance'][-1],3)
-          pylap_doppler=round(ray_data[rayId_min]['Doppler_shift'][-1],3)
-        
-          d = ray_data[rayId_min]
-          if d['nhops_attempted'] == nhops and d['ray_label'][-1] == 1 and second_hop_apogee < 580:
-            writer.writerow([date, str(nhops), initial_elev, NaN, apogee, second_hop_apogee, ground_range, phase_path, geometric_path, pylap_doppler, group_range])
-			  
+      writer.writerow([date, str(h+1), round(d['initial_elev'][0],3), virtual_height,
+          apogees[0], apogees[1],
+          round(d['ground_range'][h],3), round(d['phase_path'][h],3),
+          round(d['geometric_path_length'][h],3), round(d['Doppler_shift'][h],3),
+          round(d['group_range'][h],3), apogees[2]])
