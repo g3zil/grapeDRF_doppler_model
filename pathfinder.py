@@ -250,12 +250,13 @@ with open(output_dir+'/'+file_time+'_pathfinder.csv', 'a', encoding='UTF8',) as 
         apogee=round(ray_data[rayId_min]['apogee'][0],3)
         ground_range=round(ray_data[rayId_min]['ground_range'][0],3)
         phase_path=round(ray_data[rayId_min]['phase_path'][0],3)
+		group_range=round(ray_data[rayId_min]['group_range'][0],3)
         geometric_path=round(ray_data[rayId_min]['geometric_path_length'][0],3)
         pylap_doppler=round(ray_data[rayId_min]['Doppler_shift'][0],3)
 
     #print (initial_elev, virtual_height, apogee, NaN, ground_range, phase_path, geometric_path, doppler_shift)
         if not np.isnan(virtual_height):      # This is one hop loop, so if virt height is a nan there is no valid data
-          writer.writerow([date, "1", initial_elev, virtual_height, apogee, NaN, ground_range, phase_path, geometric_path, pylap_doppler])
+          writer.writerow([date, "1", initial_elev, virtual_height, apogee, NaN, ground_range, phase_path, geometric_path, pylap_doppler, group_range])
         prev_rayId_min=rayId_min
 
 #  Now process for first and second hops if nhops == 2. Bit of a fudge, but if nhops=3, the data under heading second hop is the third
@@ -281,8 +282,11 @@ with open(output_dir+'/'+file_time+'_pathfinder.csv', 'a', encoding='UTF8',) as 
           apogee=round(ray_data[rayId_min]['apogee'][0],3)
           ground_range=round(ray_path_data[rayId_min]['ground_range'][-1],3)
           phase_path=round(ray_path_data[rayId_min]['phase_path'][-1],3)
+		  group_range=round(ray_path_data[rayId_min]['group_range'][-1],3)
           geometric_path=round(ray_path_data[rayId_min]['geometric_distance'][-1],3)
-          pylap_doppler=round(ray_data[rayId_min]['Doppler_shift'][0],3)
+          pylap_doppler=round(ray_data[rayId_min]['Doppler_shift'][-1],3)
         
-          if second_hop_apogee < 580:        # seems that it is possible for a spurious apogee for rays that escape and do not land
-            writer.writerow([date, "2", initial_elev, NaN, apogee, second_hop_apogee, ground_range, phase_path, geometric_path, pylap_doppler]) 
+          d = ray_data[rayId_min]
+          if d['nhops_attempted'] == nhops and d['ray_label'][-1] == 1 and second_hop_apogee < 580:
+            writer.writerow([date, str(nhops), initial_elev, NaN, apogee, second_hop_apogee, ground_range, phase_path, geometric_path, pylap_doppler, group_range])
+			  
