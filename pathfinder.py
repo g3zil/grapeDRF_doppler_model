@@ -228,15 +228,15 @@ with open(output_dir+'/'+file_time+'_pathfinder.csv', 'a', encoding='UTF8',) as 
          tol, irregs_flag, iono_en_grid, iono_en_grid_5,
  	    collision_freq, start_height, height_inc, range_inc, irreg)
   shown = 0
-    for i in range(num_elevs):
-      d = ray_data[i]
-      if d['nhops_attempted'] == 2 and d['ray_label'][-1] == 1:
-        print("ray", i, "elevation", elevs[i])
-        for key in ('ground_range', 'group_range', 'phase_path'):
-          print(key, d[key][1], ray_path_data[i][key][-1])
-        shown += 1
-        if shown == 3:
-          break
+  for i in range(num_elevs):
+    d = ray_data[i]
+    if d['nhops_attempted'] == 2 and d['ray_label'][-1] == 1:
+      print("ray", i, "elevation", elevs[i])
+      for key in ('ground_range', 'group_range', 'phase_path'):
+        print(key, d[key][1], ray_path_data[i][key][-1])
+      shown += 1
+      if shown == 3:
+        break
 	
 #-----------------------------------------------------
 # Output: No ray trace plot but text and csv file with one ray tx->rx for up to four modes - one-hop E, two-hop E, one hop F and two-hop F
