@@ -62,7 +62,8 @@ legend_loc=config['plots'].get('legend')
 
 # read in the *pathfinder.csv file, first the header, then the actual data, NOT reading the time column
 header = genfromtxt(csv_in_name, delimiter=',', dtype=str, max_rows=1)
-path_data = genfromtxt(csv_in_name, delimiter=',', skip_header=1)[:,1:]
+path_data = genfromtxt(csv_in_name, delimiter=',', skip_header=1, ndmin=2)[:,1:]
+time_str = genfromtxt(csv_in_name, delimiter=',', skip_header=1, usecols=0, dtype=str, ndmin=1)
 print("Data, config and heuristics read in")
 
 # check if the E/F 'boundary' in the heuristics is sensible for this particular dataset
@@ -127,55 +128,21 @@ for i in range (0,n_traces):
     elif min_apogee_E < path_data[i,3] < max_apogee_E and path_data[i,4] > min_apogee_F:
       p_mode[i] = '2EF'
 
-# Fifth pass look for 1F that are high rays
-for i in range (0,n_traces):
-  if path_data[i,0] == 1:
-    if time_str[i] == time_str[i-1]:
-      if p_mode[i] == '1F' and p_mode[i-1] == '1F':
-        if (path_data[i,1]-path_data[i-1,1]) > elev_diff_lo_hi:
-          p_mode[i]='1Fhi'
+# Fifth pass look for high rays
+for t in np.unique(time_str):
+  for mode in ['1E', '2E', '1F', '2F']:
+    idx = np.where((time_str == t) & (p_mode == mode))[0]
+    if idx.size > 1:
+      high = idx[path_data[idx,1] - path_data[idx,1].min() > elev_diff_lo_hi]
+      p_mode[high] = mode + 'hi'
 
-# sixth pass look for 2F that are high rays
-for i in range (0,n_traces):
-  if path_data[i,0] == 2:
-    if time_str[i] == time_str[i-1]:
-      if p_mode[i] == '2F' and p_mode[i-1] == '2F':
-        if (path_data[i,1]-path_data[i-1,1]) > elev_diff_lo_hi:
-          p_mode[i]='2Fhi'
-
-# seventh pass look for 1E that are high rays
-for i in range (0,n_traces):
-  if path_data[i,0] == 1:
-    if time_str[i] == time_str[i-1]:
-      if p_mode[i] == '1E' and p_mode[i-1] == '1E':
-        if (path_data[i,1]-path_data[i-1,1]) > elev_diff_lo_hi:
-          p_mode[i]='1Ehi'
-
-# eighth pass look for 2E that are high rays
-for i in range (0,n_traces):
-  if path_data[i,0] == 2:
-    if time_str[i] == time_str[i-1]:
-      if p_mode[i] == '2E' and p_mode[i-1] == '2E':
-        if (path_data[i,1]-path_data[i-1,1]) > elev_diff_lo_hi:
-          p_mode[i]='2Ehi'
-
-# ninth pass reassess 1E rays for being high high rays, where sep_EloEhi is from the heuristics file and can be set there
+# Sixth pass reassess 1E rays for being high high rays, where sep_EloEhi is from the heuristics file and can be set there
 # Some 1Ehi misclassified as 1E because there was no normal (low) 1E at that time
 # Form the median initial elevation for those classified as 1E (inc those actually 1Ehi)
-# and check if elevation > median+x, if so, reclassify as 1Ehi
-index=0                         # calculate median only for mode = 1E
-for i in range (0,n_traces):
-  if path_data[i,0] == 1:
-    if p_mode[i] == '1E':
-     E_median[index]=path_data[i,1]
-     index=index+1
-if np.min(E_median) > min_apogee_E:
-  e_median=statistics.median(E_median[0:index-1])
-  for i in range (0,n_traces):
-    if path_data[i,0] == 1:
-      if p_mode[i] == '1E' and path_data[i,1] > (e_median+sep_EloEhi):
-        p_mode[i]='1Ehi'
-        #print("corrected 1E to 1Ehi at ", time_str[i])
+e_elev = path_data[p_mode == '1E', 1]
+if e_elev.size > 0:
+  p_mode[(p_mode == '1E') & (path_data[:,1] > np.median(e_elev) + sep_EloEhi)] = '1Ehi'
+
 # Debug code
 unassigned = np.where(p_mode == '')[0]
 print(len(unassigned), "unassigned rays")
@@ -269,10 +236,10 @@ print("Plots generated and saved")
 # output the original data plus classification and color into file *_modefinder.csv in ./output/csv/callsign dir
 with open(csv_out_name, 'w', encoding='UTF8',) as out_file:     # open a csv file for write
   writer=csv.writer(out_file)
-  writer.writerow(["Date,Hops,p_mode,color,Init_elev,one_hop_virt_ht,one_hop_apogee,2nd hop apogee,gnd_range,phase_path,geo_path,pylap_doppler"])
+  writer.writerow(["Date", "Hops", "p_mode", "color", "Init_elev", "one_hop_virt_ht", "one_hop_apogee",
+                   "2nd_hop_apogee", "gnd_range", "phase_path", "geo_path", "pylap_doppler", "group_range"])
 
-  for i in range (0,n_traces):
-    writer.writerow([time_str[i], path_data[i,0], p_mode[i], color[i],path_data[i,1], path_data[i,2], path_data[i,3],\
-       path_data[i,4], path_data[i,5], path_data[i,6], path_data[i,7], path_data[i,8]])
+  for i in range(n_traces):
+    writer.writerow([time_str[i], int(path_data[i,0]), p_mode[i], color[i], *path_data[i,1:10]])
 
 print("modefinder csv file  written")
