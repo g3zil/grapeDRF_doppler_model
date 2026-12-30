@@ -141,7 +141,7 @@ for i in np.where(path_data[:,0] == 3)[0]:
 
 # Fifth pass look for high rays
 for t in np.unique(time_str):
-    for mode in ['1E', '2E', '3E', '1F', '2F', '3F']:
+  for mode in ['1E', '2E', '3E', '1F', '2F', '3F']:
     idx = np.where((time_str == t) & (p_mode == mode))[0]
     if idx.size > 1:
       high = idx[path_data[idx,1] - path_data[idx,1].min() > elev_diff_lo_hi]
