@@ -81,8 +81,8 @@ with open(csv_in_name) as csvfile:
             # First column is time - convert string to datetime object
             converted_row.append(datetime.strptime(item, '%Y-%m-%d %H:%M:%S'))
         elif item == '':
-            # Empty string becomes None (NULL in ClickHouse)
-            converted_row.append(None)
+            # Empty p_mode (column 2) stays a string so lexsort works; other blanks become None
+            converted_row.append('' if i == 2 else None)
         else:
             try:
                 # try converting to float
@@ -123,7 +123,7 @@ for i in range(n_traces):
   p_mode[i]=sorted_data[i,2]
   color[i]=sorted_data[i,3]
 # And extract the float data
-mode_data=np.r_[sorted_data[:,4:12]].astype(float)  # I have probably got mixed up somewhere with data types in arrays, but this curious function is a fix
+mode_data=np.r_[sorted_data[:,4:13]].astype(float)  # I have probably got mixed up somewhere with data types in arrays, but this curious function is a fix
 
 # Doppler calculation notes:
 # Calculate rate of change of phase path lengths i.e. of mode_data[:,5] but only if the time between successive data records
@@ -134,19 +134,19 @@ mode_data=np.r_[sorted_data[:,4:12]].astype(float)  # I have probably got mixed 
 # phase path length, hence a jitter in Doppler. The line that calculates variable doppler compenstates for this jitter by scaling
 # the phase path as if the ground range was constant.
    
+corr_path = mode_data[:,5] + (distance - mode_data[:,4])*np.cos(np.radians(mode_data[:,0]))
+doppler = np.full(n_traces, np.nan)
 for i in range(1, n_traces):
-  if p_mode[i] ==  p_mode[i-1]:
-    del_time=(date[i]-date[i-1]).seconds
-    if del_time > 0 and del_time <= 900:
-      raw_doppler[i]=round(((mode_data[i,5]-mode_data[i-1,5])/del_time)*dphase_to_dopp,3)  #  
-      doppler[i]=round((((distance/mode_data[i,4])*mode_data[i,5]-(distance/mode_data[i-1,4])*mode_data[i-1,5])\
-        /del_time)*dphase_to_dopp,3)
+  if p_mode[i] and p_mode[i] == p_mode[i-1]:
+    del_time = (date[i]-date[i-1]).total_seconds()   # .seconds ignores whole days
+    if 0 < del_time <= 900:
+      doppler[i] = round((corr_path[i]-corr_path[i-1])/del_time*dphase_to_dopp, 3)
+      
 print("Doppler calculation completed")
 
-# Calcuate delay time for the total phase path assuming c is velocity of light in vaccuo
-for i in range(1, n_traces):
-  delay[i]=round((mode_data[i,5]/c)*1000,3)       # delay in milliseconds where phase path length is in km
-
+# Calcuate delay time for the total group (NOT phase) path assuming c is velocity of light in vaccuo
+delay = np.round(mode_data[:,8]/c*1000, 3)   # group delay, ms
+  
 ##################################################
 # Plot Doppler shifts
 ##################################################
@@ -162,7 +162,9 @@ plt.ylim(l_dopp_lim,u_dopp_lim)
 
 ## Set time format and the interval of ticks
 xformatter = mdates.DateFormatter('%m-%d %H')
-x_tick_interval=int(np.ceil((max(date) - min(date)).seconds / (3600*6)))
+ax.xaxis.set_major_formatter(xformatter)
+#x_tick_interval=int(np.ceil((max(date) - min(date)).seconds / (3600*6)))
+x_tick_interval=max(1, int(np.ceil((max(date)-min(date)).total_seconds()/(3600*6))))
 print ("tick interval hours: ", x_tick_interval)
 xlocator = mdates.HourLocator(interval = x_tick_interval)
 ax.xaxis.set_major_locator(xlocator)
@@ -203,7 +205,8 @@ plt.ylabel("Delay (ms)")
 #plt.ylim(-1,1)
 ## Set time format and the interval of ticks
 xformatter = mdates.DateFormatter('%m-%d %H')
-x_tick_interval=int(np.ceil((max(date) - min(date)).seconds / (3600*6)))
+ax.xaxis.set_major_formatter(xformatter)
+x_tick_interval=max(1, int(np.ceil((max(date)-min(date)).total_seconds()/(3600*6))))
 print ("tick interval hours: ", x_tick_interval)
 xlocator = mdates.HourLocator(interval = x_tick_interval)
 ax.xaxis.set_major_locator(xlocator)
@@ -221,11 +224,11 @@ print("Delay plot generated and saved")
 # output the original data plus doppler  into file *_modefinder.csv in ./output/csv/callsign dir
 with open(csv_out_name, 'w', encoding='UTF8',) as out_file:     # open a csv file for write
   writer=csv.writer(out_file)
-  writer.writerow(["Date,Hops,p_mode,color,Init_elev,one_hop_virt_ht,one_hop_apogee,2nd_hop_apogee,gnd_range,phase_path,geo_path,pylap_doppler,doppler,time_of_flight"])
-
+  writer.writerow(["Date","Hops","p_mode","color","Init_elev","one_hop_virt_ht","one_hop_apogee","2nd_hop_apogee",
+                   "gnd_range","phase_path","geo_path","pylap_doppler","doppler","time_of_flight","group_range"])
   for i in range (0,n_traces):
     writer.writerow([sorted_data[i,0],sorted_data[i,1],sorted_data[i,2],sorted_data[i,3],sorted_data[i,4],sorted_data[i,5],\
-       sorted_data[i,6],sorted_data[i,7],sorted_data[i,8],sorted_data[i,9],sorted_data[i,10], sorted_data[i,11],doppler[i], delay[i]])
+       sorted_data[i,6],sorted_data[i,7],sorted_data[i,8],sorted_data[i,9],sorted_data[i,10], sorted_data[i,11],doppler[i], delay[i]], sorted_data[i,12])
 
 print("csv file * modefinder written")
 
@@ -287,7 +290,7 @@ if db_flag == 'DB':
             # Column names matching the table definition
             columns = ['time', 'hops', 'p_mode', 'color', 'init_elev', 'one_hop_virt_ht',
                        'one_hop_apogee', 'sec_hop_apogee', 'gnd_range', 'phase_path',
-                       'geo_path', 'pylap_doppler', 'doppler', 'time_of_flight', 'frequency', 'tx', 'rx']
+                       'geo_path', 'pylap_doppler', 'doppler', 'time_of_flight', 'group_range', 'frequency', 'tx', 'rx']
            
             # Convert time column to datetime objects just before insert
             for row in data:
