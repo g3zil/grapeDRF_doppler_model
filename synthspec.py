@@ -144,8 +144,9 @@ for i in range(1, n_traces):
       
 print("Doppler calculation completed")
 
-# Calcuate delay time for the total group (NOT phase) path assuming c is velocity of light in vaccuo
-delay = np.round(mode_data[:,8]/c*1000, 3)   # group delay, ms
+# Calcuate group and phase delays  given c is velocity of light in vaccuo
+group_delay = np.round(mode_data[:,8]/c*1000, 3)   # ms, from group range
+phase_delay = np.round(mode_data[:,5]/c*1000, 3)   # ms, from phase path
   
 ##################################################
 # Plot Doppler shifts
@@ -191,40 +192,34 @@ print("Doppler plot generated and saved")
 ##################################################
 # Plot Delays 
 ##################################################
-fig, ax = plt.subplots()     
-plt.suptitle("Delay of " + str(freq) + " MHz propagation modes between  " + tx + " and " + callsign, fontsize=12)
 
-scatter=ax.scatter(date, delay, c=color, s=5)
-
-plt.xlabel("Time (Month-Day Hour UTC)")
-plt.ylabel("Delay (ms)")
-#plt.ylim(-1,1)
-## Set time format and the interval of ticks
-xformatter = mdates.DateFormatter('%m-%d %H')
-ax.xaxis.set_major_formatter(xformatter)
-x_tick_interval=max(1, int(np.ceil((max(date)-min(date)).total_seconds()/(3600*6))))
-print ("tick interval hours: ", x_tick_interval)
-xlocator = mdates.HourLocator(interval = x_tick_interval)
-ax.xaxis.set_major_locator(xlocator)
-
-plt.gcf().set_size_inches(8, 4, forward=True)
-plt.tight_layout()
-plt.legend(handles=handles, ncol=3, loc=legend_loc)
-
-# save and show the figure
-plt.savefig(plot_dir + "/" + csv_in_file + "_synth_delay.png", dpi=600)
-plt.show()
-print("Delay plot generated and saved")
+x_tick_interval = max(1, int(np.ceil((max(date)-min(date)).total_seconds()/(3600*6))))
+for delay, name in [(group_delay, "Group"), (phase_delay, "Phase")]:
+  fig, ax = plt.subplots()
+  plt.suptitle(name + " delay of " + str(freq) + " MHz modes between " + tx + " and " + callsign, fontsize=12)
+  ax.scatter(date, delay, c=color.tolist(), s=5)
+  plt.xlabel("Time (Month-Day Hour UTC)")
+  plt.ylabel(name + " delay (ms)")
+  ax.xaxis.set_major_locator(mdates.HourLocator(interval=x_tick_interval))
+  ax.xaxis.set_major_formatter(mdates.DateFormatter('%m-%d %H'))
+  plt.gcf().set_size_inches(8, 4, forward=True)
+  plt.legend(handles=handles, ncol=3, loc=legend_loc)
+  plt.tight_layout()
+  plt.savefig(plot_dir + "/" + csv_in_file + "_synth_" + name.lower() + "_delay.png", dpi=600)
+  plt.show()
+print("Delay plots generated and saved")
 
 # output the original data plus doppler  into file *_modefinder.csv in ./output/csv/callsign dir
 with open(csv_out_name, 'w', encoding='UTF8',) as out_file:     # open a csv file for write
   writer=csv.writer(out_file)
   writer.writerow(["Date","Hops","p_mode","color","Init_elev","one_hop_virt_ht","one_hop_apogee","2nd_hop_apogee",
-                   "gnd_range","phase_path","geo_path","pylap_doppler","doppler","time_of_flight","group_range", "3rd_hop_apogee"])
-  for i in range (0,n_traces):
-    writer.writerow([sorted_data[i,0],sorted_data[i,1],sorted_data[i,2],sorted_data[i,3],sorted_data[i,4],sorted_data[i,5],\
-       sorted_data[i,6],sorted_data[i,7],sorted_data[i,8],sorted_data[i,9],sorted_data[i,10], sorted_data[i,11],doppler[i], delay[i], sorted_data[i,13]])
+                   "gnd_range","phase_path","geo_path","pylap_doppler","doppler","group_delay","group_range",
+                   "3rd_hop_apogee","phase_delay"])
 
+  for i in range(n_traces):
+    writer.writerow([*sorted_data[i,0:12], doppler[i], group_delay[i], sorted_data[i,12],
+                     sorted_data[i,13], phase_delay[i]])
+    
 print("csv file * modefinder written")
 
 if db_flag == 'DB':
@@ -285,7 +280,8 @@ if db_flag == 'DB':
             # Column names matching the table definition
             columns = ['time', 'hops', 'p_mode', 'color', 'init_elev', 'one_hop_virt_ht',
                        'one_hop_apogee', 'sec_hop_apogee', 'gnd_range', 'phase_path',
-                       'geo_path', 'pylap_doppler', 'doppler', 'time_of_flight', 'group_range', 'frequency', 'tx', 'rx', 'third_hop_apogee']
+                       'geo_path', 'pylap_doppler', 'doppler', 'group_delay', 'group_range',
+                       'third_hop_apogee', 'phase_delay', 'frequency', 'tx', 'rx']
            
             # Convert time column to datetime objects just before insert
             for row in data:
